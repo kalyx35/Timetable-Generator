@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Timetable Generator</title>
+    <style>
+    body {
+        font-family: "Inter", Arial, sans-serif;
+        margin: 40px;
+        background: #f4f6f9;
+        color: #333;
+    }
+
+    h2, h3 {
+        font-weight: 600;
+    }
+
+    button {
+        padding: 10px 16px;
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 15px;
+        transition: 0.2s;
+    }
+
+    button:hover {
+        background: #2563eb;
+    }
+
+    input {
+        padding: 8px;
+        margin: 6px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        width: 200px;
+    }
+
+    .section {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+        margin-bottom: 30px;
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        background: white;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+
+    th {
+        background: #2563eb;
+        color: white;
+        padding: 12px;
+        font-weight: 500;
+        text-transform: uppercase;
+        font-size: 13px;
+    }
+
+    td {
+        border: 1px solid #e5e7eb;
+        padding: 10px;
+        text-align: center;
+        font-size: 14px;
+        background: #ffffff;
+    }
+
+    tr:nth-child(even) td {
+        background: #f9fafb;
+    }
+
+    td:hover {
+        background: #eef2ff;
+        transition: 0.15s;
+    }
+
+    #output h3 {
+        margin-top: 25px;
+        padding: 8px 0;
+        border-bottom: 2px solid #3b82f6;
+        font-size: 20px;
+        color: #1e3a8a;
+    }
+
+    #output h2 {
+        margin-top: 40px;
+        color: #1e3a8a;
+    }
+</style>
+
+</head>
+
+<body>
+
+<h2>Timetable Generator</h2>
+
+<div class="section">
+    <h3>Subjects</h3>
+    <div id="subjects"></div>
+    <button onclick="addSubject()">Add Subject</button>
+</div>
+
+<div class="section">
+    <h3>Classes</h3>
+    <div id="classes"></div>
+    <button onclick="addClass()">Add Class</button>
+</div>
+
+<button onclick="generateTimetable()">Generate Timetable</button>
+
+<hr>
+
+<div id="output"></div>
+
+<script>
+let subjectsDiv = document.getElementById("subjects");
+let classesDiv = document.getElementById("classes");
+
+function addSubject() {
+    subjectsDiv.insertAdjacentHTML('beforeend', `
+        <div class="subject">
+            Subject: <input class="sub-name">
+            Teacher: <input class="sub-teacher">
+            Sessions/week: <input class="sub-sessions" type="number">
+        </div>
+    `);
+}
+
+function addClass() {
+    classesDiv.insertAdjacentHTML('beforeend', `
+        <div class="class">
+            Class name: <input class="class-name">
+        </div>
+    `);
+}
+
+async function generateTimetable() {
+    const subjects = [...document.querySelectorAll(".subject")].map(s => ({
+        name: s.querySelector(".sub-name").value,
+        teacher: s.querySelector(".sub-teacher").value,
+        sessions: Number(s.querySelector(".sub-sessions").value)
+    }));
+
+    const classes = [...document.querySelectorAll(".class-name")].map(i => i.value);
+
+    const response = await fetch("http://127.0.0.1:5000/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subjects, classes })
+    });
+
+    const data = await response.json();
+
+    // FIX: use correct return keys
+    renderOutput({
+        class_timetables: data.class_tables,
+        teacher_timetables: data.teacher_tables
+    });
+}
+
+function renderOutput(data) {
+    let out = document.getElementById("output");
+    out.innerHTML = "";
+
+    out.innerHTML += "<h2>Class Timetables</h2>";
+    for (let [className, table] of Object.entries(data.class_timetables)) {
+        out.innerHTML += `<h3>${className}</h3>${buildTable(table)}`;
+    }
+
+    out.innerHTML += "<h2>Teacher Timetables</h2>";
+    for (let [teacher, table] of Object.entries(data.teacher_timetables)) {
+        out.innerHTML += `<h3>${teacher}</h3>${buildTable(table)}`;
+    }
+}
+
+
+
+function buildTable(table) {
+    const orderedDays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+    let html = `<table><tr><th>Day</th>${table.slots.map(s => `<th>${s}</th>`).join("")}</tr>`;
+
+    for (let day of orderedDays) {
+        // If the day is missing in table.days, skip or put empty cells
+        const slots = table.days[day] || [];
+        html += `<tr><td>${day}</td>${slots.map(x => `<td>${x ?? ""}</td>`).join("")}</tr>`;
+    }
+
+    html += "</table>";
+    return html;
+}
+
+</script>
+
+</body>
+</html>
+
